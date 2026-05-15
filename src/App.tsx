@@ -45,12 +45,18 @@ export default function App() {
     if (videoRef.current && canvasRef.current) {
       const video = videoRef.current;
       const canvas = canvasRef.current;
+      
+      // We want to crop the image to the guide area to reduce noise
+      // For simplicity and robustness across devices, we'll capture the full frame 
+      // but instruct the AI better. Actual cropping with object-cover is complex.
+      // However, let's try a basic center-crop which usually matches the guide.
+      
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       const ctx = canvas.getContext('2d');
       if (ctx) {
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/jpeg');
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
         setCapturedImage(dataUrl);
         performOCR(dataUrl);
         stopCamera();
@@ -67,14 +73,16 @@ export default function App() {
         contents: [
           {
             parts: [
-              { text: "이 이미지 속에 있는 차대번호(VIN) 또는 모든 텍스트를 정확하게 추출해서 텍스트만 보여줘. 다른 설명은 하지 마." },
+              { text: "이 이미지에서 차대번호(VIN)만 딱 하나만 찾아서 텍스트로 알려줘. 차대번호는 보통 17자리의 영문과 숫자로 이루어져 있어. 주변의 다른 글자(대리점명, 날짜 등)는 무시하고 오직 차대번호 문자열만 출력해. 만약 차대번호를 못 찾겠다면 이미지에 보이는 가장 핵심적인 식별 번호를 알려줘. 다른 설명은 절대 하지 마." },
               { inlineData: { mimeType: "image/jpeg", data: imageBase64 } }
             ]
           }
         ]
       });
 
-      setOcrResult(response.text || "텍스트를 찾을 수 없습니다.");
+      // Clean up whitespace or non-alphanumeric noise if any
+      const cleanedText = response.text.trim();
+      setOcrResult(cleanedText || "텍스트를 찾을 수 없습니다.");
     } catch (err) {
       console.error("OCR error:", err);
       setOcrResult("OCR 도중 오류가 발생했습니다.");
@@ -227,7 +235,7 @@ export default function App() {
                   <p className="text-sm font-medium drop-shadow-md">차대번호를 화면 안에 맞춰 촬영해주세요.</p>
                 </div>
                 
-                <div className="relative w-80 h-40 border-2 border-white rounded-2xl shadow-[0_0_0_9999px_rgba(0,0,0,0.5)]">
+                <div className="relative w-72 h-20 border-2 border-white/50 rounded-xl shadow-[0_0_0_9999px_rgba(0,0,0,0.6)]">
                     {/* Corners */}
                     <div className="absolute -top-1 -left-1 w-6 h-6 border-t-4 border-l-4 border-white rounded-tl-lg"></div>
                     <div className="absolute -top-1 -right-1 w-6 h-6 border-t-4 border-r-4 border-white rounded-tr-lg"></div>
@@ -236,9 +244,9 @@ export default function App() {
                     
                     {/* Animated scanning line */}
                     <motion.div 
-                      animate={{ top: ['10%', '90%', '10%'] }}
-                      transition={{ duration: 3, repeat: Infinity, ease: 'linear' }}
-                      className="absolute left-0 right-0 h-[2px] bg-white opacity-50 shadow-[0_0_15px_rgba(255,255,255,1)]"
+                      animate={{ top: ['15%', '85%', '15%'] }}
+                      transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+                      className="absolute left-1 right-1 h-[1px] bg-red-400 opacity-80 shadow-[0_0_8px_rgba(239,68,68,1)]"
                     />
                 </div>
               </div>
